@@ -1,0 +1,67 @@
+{
+  "id": "io.github.karsakovmakar-commits.matte18",
+  "name": "Matte18",
+  "version": "0.3.1",
+  "author": "karsakovmakar-commits",
+  "description": "Тёмная подложка Пункта управления с отдельной настройкой яркости. Остальные материалы адаптируются к теме.",
+  "section": "Themes",
+  "prefs": [
+    {
+      "kind": "switch",
+      "key": "tiles",
+      "title": "Пункт управления",
+      "default": true
+    },
+    {
+      "kind": "slider",
+      "key": "ccShade",
+      "title": "Затемнение плиток, %",
+      "min": 0,
+      "max": 40,
+      "step": 5,
+      "default": 25
+    },
+    {
+      "kind": "switch",
+      "key": "ccDarkBlur",
+      "title": "Дополнительное тёмное размытие",
+      "default": false
+    },
+    {
+      "kind": "note",
+      "title": "По умолчанию сохраняется штатное размытие. Для исходного вида выключите «Пункт управления»."
+    },
+    {
+      "kind": "switch",
+      "key": "edges",
+      "title": "Убрать рамки и тени UIKit",
+      "default": true
+    },
+    {
+      "kind": "switch",
+      "key": "thick",
+      "title": "Плотный материал UIKit",
+      "default": false
+    },
+    {
+      "kind": "slider",
+      "key": "tone",
+      "title": "Тон UIKit, %",
+      "min": 0,
+      "max": 45,
+      "step": 5,
+      "default": 20
+    },
+    {
+      "kind": "note",
+      "title": "Настройки UIKit относятся к другим элементам оболочки. Тон UIKit не задаёт цвет подложек Пункта управления."
+    },
+    {
+      "kind": "switch",
+      "key": "diagnostics",
+      "title": "Подробный журнал",
+      "default": false
+    }
+  ],
+  "script": "// Matte18 0.3.1. Presentation only. All view lookups use the host's UI API.\n(function () {\n  'use strict';\n  const tag = 'Matte18 0.3.1 · ';\n  const Glass = cls('UIGlassEffect'), Blur = cls('UIBlurEffect');\n  const Tables = cls('NSMapTable'), Color = cls('UIColor');\n  if (!Blur || !Tables) { log(tag + 'нет поддержки материалов'); return; }\n  const map = () => Tables.weakToStrongObjectsMapTable();\n  const original = map(), installed = map(), oldTone = map(), newTone = map();\n  const borders = map(), shadows = map();\n  if (![original,installed,oldTone,newTone,borders,shadows].every(Boolean)) {\n    log(tag + 'не удалось сохранить настройки вида'); return;\n  }\n  let running = false, cancel = null, options, material, tint, last = '', reported = false, warned = false;\n  const same = (a,b) => a === b || !!(a && b && a.isEqual_(b));\n  const enabled = (key,def) => {\n    const n = pref(key);\n    return n == null ? def : n === true || n === 1 || n === '1' || n === 'true';\n  };\n  function warn() {\n    if (!warned) log(tag + 'часть элементов недоступна');\n    warned = true;\n  }\n  function each(table, fn) {\n    for (const v of (table.keyEnumerator().allObjects() || [])) {\n      try { fn(v,table.objectForKey_(v)); } catch (_) { warn(); }\n    }\n    table.removeAllObjects();\n  }\n  function resetTone(v,ours) {\n    if (ours && same(v.backgroundColor(),ours)) v.setBackgroundColor_(oldTone.objectForKey_(v) || null);\n  }\n  function resetBorder(l,w) {\n    if (w && l.borderWidth() === 0) l.setBorderWidth_(Number(w));\n  }\n  function resetShadow(l,a) {\n    if (a && l.shadowOpacity() === 0) l.setShadowOpacity_(Number(a));\n  }\n  function releaseFinish(v) {\n    resetTone(v,newTone.objectForKey_(v));\n    newTone.removeObjectForKey_(v);\n    oldTone.removeObjectForKey_(v);\n    const l=v.layer();\n    resetBorder(l,borders.objectForKey_(l));\n    resetShadow(l,shadows.objectForKey_(l));\n    borders.removeObjectForKey_(l);\n    shadows.removeObjectForKey_(l);\n  }\n  function restore() {\n    // Restore properties separately. UIKit may have reused a control meanwhile.\n    each(original,(v,old) => {\n      const ours = installed.objectForKey_(v);\n      if (ours && same(v.effect(),ours)) v.setEffect_(old);\n    });\n    installed.removeAllObjects();\n    each(newTone,resetTone);\n    oldTone.removeAllObjects();\n    each(borders,resetBorder);\n    each(shadows,resetShadow);\n    clearPlates();\n    ccHosts=[];\n  }\n\n  // Control Center has its own palette, independent of the ambient UIKit appearance.\n  const Visual = cls('UIVisualEffectView'), View = cls('UIView');\n  const plates = map(), mine = map(), seen = map();\n  const anchors = ['CCUIContentModuleContentContainerView','CCUIControlHostView',\n    'CCUIContentModuleContainerView','CCUIControlTemplateView','CCUIButtonModuleView'];\n  let anchor='', ccLast='', ccColor=null, ccBlur=null, ccHosts=[];\n\n  function removePlate(host,plate) {\n    if (plate) {\n      mine.removeObjectForKey_(plate);\n      plate.removeFromSuperview();\n    }\n    plates.removeObjectForKey_(host);\n  }\n  function clearPlates() {\n    each(plates,(_,plate)=>{ if (plate) plate.removeFromSuperview(); });\n    mine.removeAllObjects(); seen.removeAllObjects();\n    anchor=''; ccLast='';\n  }\n  function renderModule(host,stats) {\n    const b=host.bounds();\n    if (!b || b.length!==4 || host.isHidden() || host.alpha()<0.1 || !host.window()) return;\n    const w=b[2], h=b[3];\n    if (w<46 || w>450 || h<46 || h>220 || w*h>=80000) return;\n    stats.units++;\n    let plate=plates.objectForKey_(host);\n    if (plate) {\n      const current=plate.bounds();\n      if (plate.isDescendantOfView_(host) && Math.abs(current[2]-w)<1 && Math.abs(current[3]-h)<1) {\n        seen.setObject_forKey_('1',host);\n        stats.under++;\n        return;\n      }\n      removePlate(host,plate);\n    }\n    if (!ccColor && !ccBlur) return;\n    const short=Math.min(w,h), measured=host.layer().cornerRadius();\n    const radius=measured>4 ? Math.min(short/2,measured) : (short<=90 ? short/2 : 32);\n    // Keep the native backdrop unless an explicit dark blur is requested.\n    // Never use systemBackgroundColor or an adaptive light blur on these controls.\n    plate=ccBlur ? Visual.alloc().initWithEffect_(ccBlur) : View.alloc().initWithFrame_(b);\n    if (!plate) return;\n    plate.setUserInteractionEnabled_(false);\n    plate.setAccessibilityElementsHidden_(true);\n    plate.setFrame_(b);\n    plate.setClipsToBounds_(true);\n    plate.layer().setCornerRadius_(radius);\n    if (ccColor) (ccBlur ? plate.contentView() : plate).setBackgroundColor_(ccColor);\n    // Nothing goes above existing controls, labels, state fills or slider thumbs.\n    host.insertSubview_atIndex_(plate,0);\n    if (!plate.isDescendantOfView_(host)) { plate.removeFromSuperview(); return; }\n    plates.setObject_forKey_(plate,host);\n    mine.setObject_forKey_('1',plate);\n    seen.setObject_forKey_('1',host);\n    stats.under++;\n  }\n  function scanModules() {\n    ccHosts=[];\n    if (!View) return;\n    let group=[], name='';\n    for (const n of (anchor ? [anchor,...anchors.filter(x=>x!==anchor)] : anchors)) {\n      if (!cls(n)) continue;\n      const candidates=views(n)||[];\n      if (candidates.length) { group=candidates; name=n; break; }\n    }\n    if (name!==anchor) { clearPlates(); anchor=name; }\n    ccHosts=group;\n    if (!options.tiles) return;\n    const counts={units:0,under:0};\n    seen.removeAllObjects();\n    for (const host of group) {\n      try { renderModule(host,counts); } catch (_) { warn(); }\n    }\n    for (const host of (plates.keyEnumerator().allObjects() || [])) {\n      if (!seen.objectForKey_(host)) removePlate(host,plates.objectForKey_(host));\n    }\n    const line='ПУ · модули '+counts.units+' · подложки '+counts.under+' · затемнение '+options.shade+'% · '+(ccBlur?'тёмное размытие':'штатное размытие');\n    if (line!==ccLast) log(tag+line+(options.diagnostics && name?' · '+name:''));\n    ccLast=line;\n  }\n\n  function finish(v,stats) {\n    if (tint) {\n      const bg = v.backgroundColor(), ours = newTone.objectForKey_(v);\n      if (!ours || !same(bg,ours)) {\n        if (bg) oldTone.setObject_forKey_(bg,v);\n        else oldTone.removeObjectForKey_(v);\n        v.setBackgroundColor_(tint);\n        const result = v.backgroundColor();\n        if (result) newTone.setObject_forKey_(result,v);\n      }\n    }\n    if (!options.edges) return;\n    const l=v.layer(), width=l.borderWidth(), opacity=l.shadowOpacity();\n    // Do not touch wide strokes, masks, content, hit testing or animation layers.\n    if (width > 0 && width <= 1.5) {\n      borders.setObject_forKey_(String(width),l);\n      l.setBorderWidth_(0);\n    }\n    if (opacity > 0 && opacity <= 1) {\n      shadows.setObject_forKey_(String(opacity),l);\n      l.setShadowOpacity_(0);\n    }\n    if (borders.objectForKey_(l) || shadows.objectForKey_(l)) stats.edges++;\n  }\n  function styleEffect(v,stats) {\n    const fx = v.effect();\n    const ours = installed.objectForKey_(v);\n    if (ours && same(fx,ours)) {\n      // UIKit can move a previously styled view into a module between passes.\n      if (ccHosts.some(host=>v.isDescendantOfView_(host))) {\n        const previous=original.objectForKey_(v);\n        if (previous) v.setEffect_(previous);\n        releaseFinish(v);\n        installed.removeObjectForKey_(v);\n        original.removeObjectForKey_(v);\n        return;\n      }\n    } else {\n      if (ours) {\n        releaseFinish(v);\n        installed.removeObjectForKey_(v);\n        original.removeObjectForKey_(v);\n      }\n      if (!fx) return;\n      const glass = Glass && fx.isKindOfClass_(Glass);\n      if (!glass) return;\n      // Keep general UIKit preferences outside Control Center, even with its switch off.\n      if (ccHosts.some(host=>v.isDescendantOfView_(host))) return;\n      original.setObject_forKey_(fx,v);\n      v.setEffect_(material);\n      const result = v.effect();\n      if (!result || !result.isKindOfClass_(Blur)) {\n        if (!result) v.setEffect_(fx);\n        original.removeObjectForKey_(v);\n        return;\n      }\n      installed.setObject_forKey_(result,v);\n    }\n    stats.glass++;\n    finish(v,stats);\n  }\n  function scan() {\n    if (!running || !material) return;\n    const stats={glass:0,edges:0};\n    try { scanModules(); } catch (_) { warn(); return; }\n    for (const v of (views('UIVisualEffectView') || [])) {\n      try { if (!mine.objectForKey_(v)) styleEffect(v,stats); } catch (_) { warn(); }\n    }\n    ccHosts=[];\n    const text='UIKit · стекло '+stats.glass+' · края '+stats.edges;\n    if (!last || (stats.glass && !reported) || (options.diagnostics && text!==last)) log(tag+text);\n    if (stats.glass) reported=true;\n    last=text;\n  }\n\n  function configure(on) {\n    if (cancel) { cancel(); cancel=null; }\n    if (running) restore();\n    running=!!on;\n    if (!running) { log(tag+'выключен'); return; }\n    const tone=pref('tone');\n    const strength=tone == null ? 20 : Math.max(0,Math.min(45,Number(tone)||0));\n    options={tiles:enabled('tiles',true),edges:enabled('edges',true),diagnostics:enabled('diagnostics',false)};\n    const rawShade=pref('ccShade');\n    options.shade=rawShade==null ? 25 : Math.min(40,Math.max(0,Number(rawShade)||0));\n    ccColor=Color && options.shade ? Color.blackColor().colorWithAlphaComponent_(options.shade/100) : null;\n    // UIBlurEffectStyleDark (2) never follows a light ambient appearance.\n    ccBlur=Visual && enabled('ccDarkBlur',false) ? Blur.effectWithStyle_(2) : null;\n    const thick=enabled('thick',false);\n    material=Blur.effectWithStyle_(thick ? 9 : 8);\n    tint=strength && Color ? Color.systemBackgroundColor().colorWithAlphaComponent_(strength/100) : null;\n    if (!material) { log(tag+'материал недоступен'); return; }\n    last=''; reported=false; warned=false;\n    log(tag+'активен · UIKit '+(thick?'плотный':'обычный')+' · тон '+strength+'%');\n    scan();\n    cancel=every(1,scan);\n  }\n  onSwitch(configure);\n  onPrefs(function () { if (running) configure(true); });\n  configure(true);\n})();\n"
+}

@@ -6,12 +6,12 @@
     {
       "id": "io.github.karsakovmakar-commits.matte18",
       "name": "Matte18",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "author": "karsakovmakar-commits",
-      "description": "Матовое размытие для модулей Пункта управления и стандартного стекла SpringBoard. Экспериментальная версия.",
+      "description": "Тёмная подложка Пункта управления с отдельной настройкой яркости. Остальные материалы адаптируются к теме.",
       "section": "Themes",
-      "file": "Matte18-0.3.0.json",
-      "sha256": "b500e1c36ba900c436418c826bf8918ab88f4b6bbeac6eb97230d9a9c096de9c",
+      "file": "Matte18-0.3.1.json",
+      "sha256": "823a7a8d67352ae80b23f1bb2aea0fb1d753f3a519e2f3b518ad553b65dd08a1",
       "icon": "icon.png"
     }
   ]

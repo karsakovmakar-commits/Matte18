@@ -30,6 +30,7 @@ class View {
   constructor(effect,w=68,h=68,r=34) {
     this.current=effect; this.writes=0;this.box=[0,0,w,h];this.l=new Layer(r);this.color=null;
   }
+  isDescendantOfView_(){return false;}
   effect() {return this.current;}
   setEffect_(e) {this.current=new Effect(e.type,e.style); this.writes++;}
   backgroundColor(){return this.color;}
@@ -46,7 +47,9 @@ class Table extends Map {
 }
 const color=a=>({alpha:a,isEqual_(other){return this===other;}});
 const classes = {UIGlassEffect:Glass, UIBlurEffect:Blur, MTMaterialView:{},
-  UIColor:{systemBackgroundColor:()=>({colorWithAlphaComponent_:color})},
+  UIColor:{
+    systemBackgroundColor:()=>({colorWithAlphaComponent_:a=>({...color(a),rgb:'white'})}),
+    blackColor:()=>({colorWithAlphaComponent_:a=>({...color(a),rgb:'black'})})},
   NSMapTable:{weakToStrongObjectsMapTable:()=>new Table()}};
 let toggle, change, timer;
 const prefs=Object.fromEntries(body.prefs.filter(p=>p.key).map(p=>[p.key,p.default]));
@@ -89,6 +92,10 @@ class Plate extends Panel {
   setFrame_(x){this.box=x.slice();}
   contentView(){return this.content;}
 }
+class TintView extends Plate {
+  initWithFrame_(box){this.type=classes.UIView;this.box=box;return this;}
+}
+classes.UIView={alloc:()=>new TintView()};
 Layer.prototype.setCornerRadius_=function(x){this.r=x;};
 Object.assign(classes,{CCUIControlHostView:{},CCUIContentModuleContentContainerView:{},
   UIVisualEffectView:{alloc:()=>new Plate()},UIControl:{},UILabel:{},UIImageView:{}});
@@ -110,13 +117,13 @@ const tall=moduleView(68,151), slider=tall.add(new Panel(classes.UIControl,68,15
 const big=moduleView(393,852), tiny=moduleView(30,30);
 modules.push(host,nested,unknown,tall,big,tiny);
 list.push(a,b,tile);panels.push(panel,screen);timer();timer();
-assert.ok(logs.some(l=>l.includes('ПУ · модули 4 · поверх фона 2 · подложки 2')));
-const first=host.parts[1];
-assert.ok(first instanceof Plate);assert.equal(first.current.style,8);
+assert.ok(logs.some(l=>l.includes('ПУ · модули 4 · подложки 4')));
+const first=host.parts[0];
+assert.ok(first instanceof TintView);assert.equal(first.current,null);
 assert.equal(first.clip,true);assert.equal(first.l.r,32);assert.equal(first.interactive,false);
-assert.equal(first.ignore,true);assert.equal(first.content.color.alpha,0.2);
-assert.deepEqual(host.parts,[bg,first,label]);assert.equal(wrap.parts[0],panelBg);
-assert.equal(wrap.parts.length,2);assert.equal(unknown.parts[1],content);
+assert.equal(first.ignore,true);assert.equal(first.color.alpha,0.25);assert.equal(first.color.rgb,'black');
+assert.deepEqual(host.parts,[first,bg,label]);assert.equal(wrap.parts[0],panelBg);
+assert.equal(wrap.parts.length,1);assert.equal(unknown.parts[1],content);
 assert.equal(tall.parts[1],slider);assert.equal(tall.parts[0].l.r,34);
 assert.equal(big.parts.length+tiny.parts.length,0);
 assert.equal(a.effect().style,8);assert.equal(a.writes,1);
@@ -125,7 +132,7 @@ assert.equal(a.color.alpha,0.2);assert.equal(tile.effect().style,7);
 assert.equal(panel.color,null);assert.equal(panel.writes,0);assert.equal(screen.color,null);
 prefs.thick=true;change();assert.equal(a.effect().style,9);
 assert.equal(b.effect().style,9);assert.equal(first.parent,null);
-assert.equal(host.parts[1].current.style,9);
+assert.equal(host.parts[0].current,null);
 prefs.tiles=false;prefs.edges=false;prefs.tone=0;change();
 assert.deepEqual(host.parts,[bg,label]);assert.deepEqual(wrap.parts,[panelBg]);
 assert.equal(a.l.w,0.5);assert.equal(a.l.a,0.25);assert.equal(a.color,old);
@@ -134,10 +141,49 @@ assert.equal(a.color.alpha,0.45);
 const n=logs.length;for(let i=0;i<20;i++)timer();assert.equal(logs.length,n);
 assert.equal(host.parts.length,3);assert.equal(tall.parts.length,2);
 host.hidden=true;timer();assert.deepEqual(host.parts,[bg,label]);host.hidden=false;timer();
-assert.equal(host.parts[1].content.color.alpha,0.45);
+assert.equal(host.parts[0].color.alpha,0.25);
 unknown.box=[0,0,393,852];timer();assert.deepEqual(unknown.parts,[content]);
 modules.length=0;timer();assert.deepEqual(host.parts,[bg,label]);
-alt.push(host);timer();assert.ok(host.parts[1] instanceof Plate);
+
+// Regression: eleven modules, legacy thick=1 and tone=45, device in light appearance.
+prefs.thick=1;prefs.tone=45;delete prefs.ccShade;delete prefs.ccDarkBlur;
+const grid=[[316,151],[151,151],[68,151],[68,151],[151,68],[151,68],
+  [68,68],[68,68],[68,68],[68,68],[68,68]].map(d=>moduleView(...d));
+const foreground=grid.map((h,i)=>h.add(new Panel(i%2?classes.UIControl:classes.UILabel)));
+const nativeGlass=grid[0].add(new Panel(classes.UIVisualEffectView));
+nativeGlass.current=new Effect(Glass,'system');list.push(nativeGlass);
+modules.push(...grid);change();timer();timer();
+assert.ok(logs.some(l=>l.includes('ПУ · модули 11 · подложки 11 · затемнение 25% · штатное размытие')));
+function validateGrid(alpha,dark) {
+  grid.forEach((host,i)=>{
+    const item=host.parts[0];
+    assert.equal(item.interactive,false);assert.equal(item.ignore,true);
+    assert.equal(host.parts[1],foreground[i]);assert.equal(host.parts.length,i===0?3:2);
+    const c=dark ? item.content.color : item.color;
+    assert.equal(c.rgb,'black');assert.equal(c.alpha,alpha);
+    assert.equal(dark?item.current.style:item.current,dark?2:null);
+    assert.equal(nativeGlass.effect().style,'system');
+  });
+}
+validateGrid(0.25,false);
+const reused=new Panel(classes.UIVisualEffectView);
+reused.current=new Effect(Glass,'original');
+list.push(reused);timer();assert.equal(reused.effect().style,9);
+grid[1].add(reused);timer();
+assert.equal(reused.effect().style,'original');assert.equal(reused.color,null);
+assert.equal(reused.l.w,0.5);assert.equal(reused.l.a,0.25);
+reused.removeFromSuperview();list.pop();
+prefs.ccShade=100;change();validateGrid(0.4,false);
+prefs.ccDarkBlur=true;change();validateGrid(0.4,true);
+prefs.tone=0;prefs.thick=false;change();validateGrid(0.4,true);
+prefs.ccDarkBlur=false;prefs.ccShade=0;change();
+grid.forEach((x,i)=>assert.equal(x.parts[0],foreground[i]));
+prefs.ccShade=25;prefs.thick=true;change();validateGrid(0.25,false);
+prefs.tiles=false;change();grid.forEach((x,i)=>assert.equal(x.parts[0],foreground[i]));
+assert.equal(nativeGlass.effect().style,'system');
+list.pop();modules.length=0;prefs.tiles=true;change();
+alt.push(host);timer();assert.ok(host.parts[0] instanceof TintView);
+console.log('OK: 11 modules, inherited dense light tint, black-only plates, opt-in dark blur, state colors, no duplication');
 const temp = new View(new Effect(Glass,'temp'));
 list.push(temp);timer();temp.current=null;timer();
 assert.equal(temp.current,null);assert.equal(temp.color,null);assert.equal(temp.l.a,0.25);list.pop();
