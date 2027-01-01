@@ -6,12 +6,12 @@
     {
       "id": "io.github.karsakovmakar-commits.matte18",
       "name": "Matte18",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "author": "karsakovmakar-commits",
-      "description": "Адаптивное размытие в стиле iOS 18 для оболочки iPhone. Настройки плиток, тона и краёв. Экспериментальная версия.",
+      "description": "Матовое размытие для модулей Пункта управления и стандартного стекла SpringBoard. Экспериментальная версия.",
       "section": "Themes",
-      "file": "Matte18-0.2.0.json",
-      "sha256": "be226c1ebbacc03e9e4d325c369e6ccb42e61a3085fbdf6bd98d94b236f5cfc2",
+      "file": "Matte18-0.3.0.json",
+      "sha256": "b500e1c36ba900c436418c826bf8918ab88f4b6bbeac6eb97230d9a9c096de9c",
       "icon": "icon.png"
     }
   ]

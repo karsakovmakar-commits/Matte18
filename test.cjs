@@ -64,31 +64,86 @@ const api={
   device:{width:393,height:852},pref:key=>prefs[key], onSwitch:f=>toggle=f, onPrefs:f=>change=f,
   every:(s,f)=>{assert.ok(!timer);timer=f;return ()=>{timer=null;};}, log:line=>logs.push(line)
 };
+class Panel extends View {
+  constructor(type,w=68,h=68) {
+    super(null,w,h,0);this.type=type;this.parts=[];this.parent=null;this.hidden=false;
+  }
+  isKindOfClass_(C){return this.type===C;}
+  subviews(){return this.parts.slice();}
+  window(){return true;}
+  isHidden(){return this.hidden;}
+  alpha(){return 1;}
+  frame(){return this.box;}
+  isDescendantOfView_(root){return this===root || !!(this.parent && this.parent.isDescendantOfView_(root));}
+  insertSubview_aboveSubview_(p,s){assert.ok(this.parts.includes(s));this.insertSubview_atIndex_(p,this.parts.indexOf(s)+1);}
+  insertSubview_atIndex_(p,i){assert.equal(p.parent,null);p.parent=this;this.parts.splice(i,0,p);}
+  removeFromSuperview(){if(this.parent){this.parent.parts.splice(this.parent.parts.indexOf(this),1);this.parent=null;}}
+  add(p){this.insertSubview_atIndex_(p,this.parts.length);return p;}
+}
+class Plate extends Panel {
+  constructor(){super(classes.UIVisualEffectView);this.content=new View(null);}
+  initWithEffect_(e){this.current=e;return this;}
+  setUserInteractionEnabled_(x){this.interactive=x;}
+  setAccessibilityElementsHidden_(x){this.ignore=x;}
+  setClipsToBounds_(x){this.clip=x;}
+  setFrame_(x){this.box=x.slice();}
+  contentView(){return this.content;}
+}
+Layer.prototype.setCornerRadius_=function(x){this.r=x;};
+Object.assign(classes,{CCUIControlHostView:{},CCUIContentModuleContentContainerView:{},
+  UIVisualEffectView:{alloc:()=>new Plate()},UIControl:{},UILabel:{},UIImageView:{}});
+const modules=[],alt=[],all={UIVisualEffectView:list,MTMaterialView:panels,
+  CCUIContentModuleContentContainerView:modules,CCUIControlHostView:alt};
+api.views=name=>all[name]||[];
 vm.runInNewContext(body.script,api);
 assert.match(logs[0],/активен/);
+assert.ok(logs.some(l=>l.includes('ПУ · модули 0')));
+const moduleView=(w,h)=>new Panel(classes.CCUIContentModuleContentContainerView,w,h);
+const host=moduleView(316,151), bg=host.add(new Panel(classes.MTMaterialView,316,151));
+const label=host.add(new Panel(classes.UILabel,180,40));
+const nested=moduleView(151,151),wrap=nested.add(new Panel({},151,151));
+const panelBg=wrap.add(new Panel(classes.MTMaterialView,151,151));
+const unknown=moduleView(68,68);
+const content=unknown.add(new Panel(classes.MTMaterialView));
+content.add(new Panel(classes.UILabel,36,22));
+const tall=moduleView(68,151), slider=tall.add(new Panel(classes.UIControl,68,151));
+const big=moduleView(393,852), tiny=moduleView(30,30);
+modules.push(host,nested,unknown,tall,big,tiny);
 list.push(a,b,tile);panels.push(panel,screen);timer();timer();
+assert.ok(logs.some(l=>l.includes('ПУ · модули 4 · поверх фона 2 · подложки 2')));
+const first=host.parts[1];
+assert.ok(first instanceof Plate);assert.equal(first.current.style,8);
+assert.equal(first.clip,true);assert.equal(first.l.r,32);assert.equal(first.interactive,false);
+assert.equal(first.ignore,true);assert.equal(first.content.color.alpha,0.2);
+assert.deepEqual(host.parts,[bg,first,label]);assert.equal(wrap.parts[0],panelBg);
+assert.equal(wrap.parts.length,2);assert.equal(unknown.parts[1],content);
+assert.equal(tall.parts[1],slider);assert.equal(tall.parts[0].l.r,34);
+assert.equal(big.parts.length+tiny.parts.length,0);
 assert.equal(a.effect().style,8);assert.equal(a.writes,1);
 assert.equal(a.l.w,0);assert.equal(a.l.a,0);assert.equal(b.l.w,3);
-assert.equal(a.color.alpha,0.2);assert.equal(tile.effect().style,8);
-assert.equal(panel.color.alpha,0.2);assert.equal(panel.writes,0);assert.equal(screen.color,null);
-assert.ok(logs.some(l=>l.includes('стекло 2, плитки 1, фоны 1')));
+assert.equal(a.color.alpha,0.2);assert.equal(tile.effect().style,7);
+assert.equal(panel.color,null);assert.equal(panel.writes,0);assert.equal(screen.color,null);
 prefs.thick=true;change();assert.equal(a.effect().style,9);
-assert.equal(b.effect().style,9);
+assert.equal(b.effect().style,9);assert.equal(first.parent,null);
+assert.equal(host.parts[1].current.style,9);
 prefs.tiles=false;prefs.edges=false;prefs.tone=0;change();
-assert.equal(tile.effect().style,7);assert.equal(panel.color,null);
+assert.deepEqual(host.parts,[bg,label]);assert.deepEqual(wrap.parts,[panelBg]);
 assert.equal(a.l.w,0.5);assert.equal(a.l.a,0.25);assert.equal(a.color,old);
 prefs.tiles=true;prefs.edges=true;prefs.tone=999;prefs.diagnostics=true;change();
 assert.equal(a.color.alpha,0.45);
 const n=logs.length;for(let i=0;i<20;i++)timer();assert.equal(logs.length,n);
-tile.box=[0,0,393,852];panel.box=[0,0,393,852];timer();
-assert.equal(tile.effect().style,7);assert.equal(tile.color,null);assert.equal(panel.color,null);
-assert.equal(tile.l.w,0.5);assert.equal(panel.l.a,0.25);
+assert.equal(host.parts.length,3);assert.equal(tall.parts.length,2);
+host.hidden=true;timer();assert.deepEqual(host.parts,[bg,label]);host.hidden=false;timer();
+assert.equal(host.parts[1].content.color.alpha,0.45);
+unknown.box=[0,0,393,852];timer();assert.deepEqual(unknown.parts,[content]);
+modules.length=0;timer();assert.deepEqual(host.parts,[bg,label]);
+alt.push(host);timer();assert.ok(host.parts[1] instanceof Plate);
 const temp = new View(new Effect(Glass,'temp'));
 list.push(temp);timer();temp.current=null;timer();
 assert.equal(temp.current,null);assert.equal(temp.color,null);assert.equal(temp.l.a,0.25);list.pop();
 b.setEffect_(Blur.effectWithStyle_(7));b.color=old;b.l.a=0.3;
 list.splice(list.indexOf(b),1);
-toggle(false);assert.equal(timer,null);
+toggle(false);assert.equal(timer,null);assert.deepEqual(host.parts,[bg,label]);
 assert.equal(a.effect().style,'a');assert.equal(b.effect().style,7);
 assert.equal(b.color,old);assert.equal(b.l.a,0.3);
 assert.equal(a.l.w,0.5);assert.equal(a.l.a,0.25);assert.equal(a.color,old);
@@ -101,7 +156,7 @@ for (const v of [ordinary,empty,container,flat,mini,screen,full]) {
 }
 vm.runInNewContext(body.script,{...api,cls:()=>null});assert.equal(timer,null);
 assert.ok(!logs.some(text=>text.includes('недоступна')));
-console.log('OK: switch, density, tone, rounded tiles, panel colors, outlines, status, restore and excluded views');
+console.log('OK: switch, density, tone, module backgrounds, nested views, foreground safety, cleanup, outlines, status, restore and excluded views');
 const standalone = require('./matte.json');
 for (const index of [require('./repo.json'), standalone]) {
   assert.ok(Array.isArray(index.packages));

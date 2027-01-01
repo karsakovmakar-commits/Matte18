@@ -1,17 +1,51 @@
 {
   "id": "io.github.karsakovmakar-commits.matte18",
   "name": "Matte18",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": "karsakovmakar-commits",
-  "description": "Адаптивное размытие в стиле iOS 18 для оболочки iPhone. Настройки плиток, тона и краёв. Экспериментальная версия.",
+  "description": "Матовое размытие для модулей Пункта управления и стандартного стекла SpringBoard. Экспериментальная версия.",
   "section": "Themes",
   "prefs": [
-    {"kind":"switch","key":"tiles","title":"Плитки Пункта управления","default":true},
-    {"kind":"switch","key":"edges","title":"Убрать тонкие рамки и тени","default":true},
-    {"kind":"switch","key":"thick","title":"Более плотный материал","default":false},
-    {"kind":"slider","key":"tone","title":"Тон фона, %","min":0,"max":45,"step":5,"default":20},
-    {"kind":"note","title":"Тон усиливает тёмный или светлый фон в зависимости от темы панели. Значение 0 оставляет только размытие."},
-    {"kind":"switch","key":"diagnostics","title":"Показать счётчики в журнале","default":false},
-    {"kind":"note","title":"Откройте Пункт управления на 3 секунды. В журнале jinsb ищите Matte18 0.2.0. Счётчики относятся ко всей оболочке."}
+    {
+      "kind": "switch",
+      "key": "tiles",
+      "title": "Матовое размытие в Пункте управления",
+      "default": true
+    },
+    {
+      "kind": "switch",
+      "key": "edges",
+      "title": "Убрать рамки и тени UIKit",
+      "default": true
+    },
+    {
+      "kind": "switch",
+      "key": "thick",
+      "title": "Более плотный материал",
+      "default": false
+    },
+    {
+      "kind": "slider",
+      "key": "tone",
+      "title": "Тон материала, %",
+      "min": 0,
+      "max": 45,
+      "step": 5,
+      "default": 20
+    },
+    {
+      "kind": "note",
+      "title": "Для плиток добавляется отдельный матовый фон. Регулятор задаёт оттенок этого фона. Сами кнопки и значки остаются на месте."
+    },
+    {
+      "kind": "switch",
+      "key": "diagnostics",
+      "title": "Подробный журнал",
+      "default": false
+    },
+    {
+      "kind": "note",
+      "title": "После открытия Пункта управления на 3 секунды проверьте строки «Matte18 0.3.0 · ПУ» в журнале. Нули при закрытой панели возможны."
+    }
   ]
 }
