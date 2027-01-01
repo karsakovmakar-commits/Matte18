@@ -1,0 +1,12 @@
+{
+  "id": "io.github.karsakovmakar-commits.matte18",
+  "name": "Matte18",
+  "version": "0.1.0",
+  "author": "karsakovmakar-commits",
+  "description": "Матовое размытие в стиле iOS 18 для совместимых элементов SpringBoard. Цвет зависит от темы элемента. Экспериментальная версия.",
+  "section": "Themes",
+  "prefs": [
+    {"kind": "switch", "key": "thick", "title": "Более плотный материал", "default": false},
+    {"kind": "note", "title": "Светлый и тёмный режимы выбирает iOS. Появление эффекта может занять до двух секунд. Поддерживаются только стандартные элементы с UIGlassEffect."}
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "id": "io.github.karsakovmakar-commits.matte18",
+  "name": "Matte18",
+  "version": "0.1.0",
+  "author": "karsakovmakar-commits",
+  "description": "Матовое размытие в стиле iOS 18 для совместимых элементов SpringBoard. Цвет зависит от темы элемента. Экспериментальная версия.",
+  "section": "Themes",
+  "prefs": [
+    {
+      "kind": "switch",
+      "key": "thick",
+      "title": "Более плотный материал",
+      "default": false
+    },
+    {
+      "kind": "note",
+      "title": "Светлый и тёмный режимы выбирает iOS. Появление эффекта может занять до двух секунд. Поддерживаются только стандартные элементы с UIGlassEffect."
+    }
+  ],
+  "script": "// Matte18 0.1.0 — presentation only. Uses the views and settings supplied by jinsb.\n(function () {\n  'use strict';\n  const Glass = cls('UIGlassEffect');\n  const Blur = cls('UIBlurEffect');\n  const Tables = cls('NSMapTable');\n  if (!Glass || !Blur || !Tables) {\n    log('Matte18: необходимы UIGlassEffect, UIBlurEffect и NSMapTable.');\n    return;\n  }\n\n  // Weak keys let UIKit dispose of transient controls as usual.\n  const original = Tables.weakToStrongObjectsMapTable();\n  const applied = Tables.weakToStrongObjectsMapTable();\n  if (!original || !applied) return;\n  let stop = null;\n  let active = false;\n  let material = null;\n  let reported = false;\n  let warned = false;\n\n  function reportError() {\n    if (!warned) log('Matte18: не удалось обработать один из элементов.');\n    warned = true;\n  }\n\n  function scan() {\n    if (!active || !material) return;\n    let count = 0;\n    const items = views('UIVisualEffectView') || [];\n    for (const view of items) {\n      try {\n        const current = view.effect();\n        // Leave ordinary blurs, vibrancy, containers and content alone.\n        if (!current || !current.isKindOfClass_(Glass)) continue;\n        original.setObject_forKey_(current, view);\n        view.setEffect_(material);\n        // UIVisualEffectView copies its effect. Remember the actual copy.\n        const result = view.effect();\n        if (result && result.isKindOfClass_(Blur)) {\n          applied.setObject_forKey_(result, view);\n          count++;\n        } else {\n          if (!result) view.setEffect_(current);\n          applied.removeObjectForKey_(view);\n          original.removeObjectForKey_(view);\n        }\n      } catch (_) { reportError(); }\n    }\n    if (count && !reported) {\n      log('Matte18: первая замена, элементов — ' + count);\n      reported = true;\n    }\n  }\n\n  function restore() {\n    const keys = original.keyEnumerator().allObjects() || [];\n    for (const view of keys) {\n      try {\n        const previous = original.objectForKey_(view);\n        const ours = applied.objectForKey_(view);\n        const now = view.effect();\n        // A reused control may already have a different appearance.\n        if (previous && ours && now && now.isEqual_(ours)) view.setEffect_(previous);\n      } catch (_) { reportError(); }\n    }\n    original.removeAllObjects();\n    applied.removeAllObjects();\n  }\n\n  function configure(enabled) {\n    if (stop) { stop(); stop = null; }\n    if (active) restore();\n    active = !!enabled;\n    if (!active) return;\n    // Adaptive UIKit styles: systemMaterial (8) and systemThickMaterial (9).\n    material = Blur.effectWithStyle_(pref('thick') ? 9 : 8);\n    if (!material) return;\n    reported = false;\n    scan();\n    // Discover newly opened panels without modifying method implementations.\n    stop = every(1.5, scan);\n    after(8, function () {\n      if (active && !reported) log('Matte18: пока нет совместимых элементов UIGlassEffect.');\n    });\n  }\n\n  onSwitch(configure);\n  onPrefs(function () { if (active) configure(true); });\n  configure(true);\n})();\n"
+}
