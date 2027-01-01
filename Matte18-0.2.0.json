@@ -1,0 +1,52 @@
+{
+  "id": "io.github.karsakovmakar-commits.matte18",
+  "name": "Matte18",
+  "version": "0.2.0",
+  "author": "karsakovmakar-commits",
+  "description": "Адаптивное размытие в стиле iOS 18 для оболочки iPhone. Настройки плиток, тона и краёв. Экспериментальная версия.",
+  "section": "Themes",
+  "prefs": [
+    {
+      "kind": "switch",
+      "key": "tiles",
+      "title": "Плитки Пункта управления",
+      "default": true
+    },
+    {
+      "kind": "switch",
+      "key": "edges",
+      "title": "Убрать тонкие рамки и тени",
+      "default": true
+    },
+    {
+      "kind": "switch",
+      "key": "thick",
+      "title": "Более плотный материал",
+      "default": false
+    },
+    {
+      "kind": "slider",
+      "key": "tone",
+      "title": "Тон фона, %",
+      "min": 0,
+      "max": 45,
+      "step": 5,
+      "default": 20
+    },
+    {
+      "kind": "note",
+      "title": "Тон усиливает тёмный или светлый фон в зависимости от темы панели. Значение 0 оставляет только размытие."
+    },
+    {
+      "kind": "switch",
+      "key": "diagnostics",
+      "title": "Показать счётчики в журнале",
+      "default": false
+    },
+    {
+      "kind": "note",
+      "title": "Откройте Пункт управления на 3 секунды. В журнале jinsb ищите Matte18 0.2.0. Счётчики относятся ко всей оболочке."
+    }
+  ],
+  "script": "// Matte18 0.2.0. Presentation only. All view lookups use the host's UI API.\n(function () {\n  'use strict';\n  const tag = 'Matte18 0.2.0 · ';\n  const Glass = cls('UIGlassEffect'), Blur = cls('UIBlurEffect');\n  const Tables = cls('NSMapTable'), Color = cls('UIColor');\n  if (!Blur || !Tables) { log(tag + 'нет поддержки материалов'); return; }\n  const hasPanels = !!cls('MTMaterialView');\n  const map = () => Tables.weakToStrongObjectsMapTable();\n  const original = map(), installed = map(), oldTone = map(), newTone = map();\n  const borders = map(), shadows = map(), panels = map();\n  if (![original,installed,oldTone,newTone,borders,shadows,panels].every(Boolean)) {\n    log(tag + 'не удалось сохранить настройки вида'); return;\n  }\n  let running = false, cancel = null, options, material, tint, last = '', reported = false, warned = false;\n  const same = (a,b) => a === b || !!(a && b && a.isEqual_(b));\n  const enabled = (key,def) => {\n    const n = pref(key);\n    return n == null ? def : n === true || n === 1 || n === '1' || n === 'true';\n  };\n  function warn() {\n    if (!warned) log(tag + 'часть элементов недоступна');\n    warned = true;\n  }\n  function each(table, fn) {\n    for (const v of (table.keyEnumerator().allObjects() || [])) {\n      try { fn(v,table.objectForKey_(v)); } catch (_) { warn(); }\n    }\n    table.removeAllObjects();\n  }\n  function resetTone(v,ours) {\n    if (ours && same(v.backgroundColor(),ours)) v.setBackgroundColor_(oldTone.objectForKey_(v) || null);\n  }\n  function resetBorder(l,w) {\n    if (w && l.borderWidth() === 0) l.setBorderWidth_(Number(w));\n  }\n  function resetShadow(l,a) {\n    if (a && l.shadowOpacity() === 0) l.setShadowOpacity_(Number(a));\n  }\n  function releaseFinish(v) {\n    resetTone(v,newTone.objectForKey_(v));\n    newTone.removeObjectForKey_(v);\n    oldTone.removeObjectForKey_(v);\n    const l=v.layer();\n    resetBorder(l,borders.objectForKey_(l));\n    resetShadow(l,shadows.objectForKey_(l));\n    borders.removeObjectForKey_(l);\n    shadows.removeObjectForKey_(l);\n  }\n  function restore() {\n    // Restore properties separately. UIKit may have reused a control meanwhile.\n    each(original,(v,old) => {\n      const ours = installed.objectForKey_(v);\n      if (ours && same(v.effect(),ours)) v.setEffect_(old);\n    });\n    installed.removeAllObjects();\n    each(newTone,resetTone);\n    oldTone.removeAllObjects();\n    each(borders,resetBorder);\n    each(shadows,resetShadow);\n    panels.removeAllObjects();\n  }\n\n  // On the 393 pt reference screen one tile spans about 68 pt, with a 15 pt gap.\n  // Limit the fallback to rounded tiles, never a full-screen backdrop or tiny icon.\n  function tile(v) {\n    if (!options.tiles || typeof device === 'undefined' || !device || !device.width) return false;\n    const screen = Math.min(device.width,device.height);\n    if (screen < 300 || screen > 500) return false;\n    const box = v.bounds();\n    if (!box || box.length !== 4) return false;\n    const w=box[2], h=box[3], unit=screen*0.173, pitch=screen*0.212;\n    const matches = (size,n) => Math.abs(size - unit - (n-1)*pitch) <= Math.max(4,screen*0.018);\n    if (![1,2,3,4].some(n=>matches(w,n)) || ![1,2].some(n=>matches(h,n))) return false;\n    const radius = v.layer().cornerRadius();\n    return radius >= Math.min(w,h)*0.18 && radius >= 12;\n  }\n\n  function finish(v,stats) {\n    if (tint) {\n      const bg = v.backgroundColor(), ours = newTone.objectForKey_(v);\n      if (!ours || !same(bg,ours)) {\n        if (bg) oldTone.setObject_forKey_(bg,v);\n        else oldTone.removeObjectForKey_(v);\n        v.setBackgroundColor_(tint);\n        const result = v.backgroundColor();\n        if (result) newTone.setObject_forKey_(result,v);\n      }\n    }\n    if (!options.edges) return;\n    const l=v.layer(), width=l.borderWidth(), opacity=l.shadowOpacity();\n    // Do not touch wide strokes, masks, content, hit testing or animation layers.\n    if (width > 0 && width <= 1.5) {\n      borders.setObject_forKey_(String(width),l);\n      l.setBorderWidth_(0);\n    }\n    if (opacity > 0 && opacity <= 1) {\n      shadows.setObject_forKey_(String(opacity),l);\n      l.setShadowOpacity_(0);\n    }\n    if (borders.objectForKey_(l) || shadows.objectForKey_(l)) stats.edges++;\n  }\n  function styleEffect(v,stats) {\n    let fx = v.effect();\n    const ours = installed.objectForKey_(v);\n    if (ours && same(fx,ours)) {\n      fx = original.objectForKey_(v);\n      if (fx && fx.isKindOfClass_(Blur) && !tile(v)) {\n        v.setEffect_(fx);\n        original.removeObjectForKey_(v);\n        installed.removeObjectForKey_(v);\n        releaseFinish(v);\n        return;\n      }\n    } else {\n      if (ours) {\n        releaseFinish(v);\n        installed.removeObjectForKey_(v);\n        original.removeObjectForKey_(v);\n      }\n      if (!fx) return;\n      const glass = Glass && fx.isKindOfClass_(Glass);\n      if (!glass && !(fx.isKindOfClass_(Blur) && tile(v))) return;\n      original.setObject_forKey_(fx,v);\n      v.setEffect_(material);\n      const result = v.effect();\n      if (!result || !result.isKindOfClass_(Blur)) {\n        if (!result) v.setEffect_(fx);\n        original.removeObjectForKey_(v);\n        return;\n      }\n      installed.setObject_forKey_(result,v);\n    }\n    if (Glass && fx && fx.isKindOfClass_(Glass)) stats.glass++;\n    else stats.tiles++;\n    finish(v,stats);\n  }\n  function scan() {\n    if (!running || !material) return;\n    const stats={glass:0,tiles:0,panels:0,edges:0};\n    for (const v of (views('UIVisualEffectView') || [])) {\n      try { styleEffect(v,stats); } catch (_) { warn(); }\n    }\n    if (options.tiles && hasPanels) {\n      // Preserve the system's own blur on material backgrounds. Only style their UIView properties.\n      for (const v of (views('MTMaterialView') || [])) {\n        try {\n          if (installed.objectForKey_(v)) continue;\n          if (tile(v)) {\n            if (!panels.objectForKey_(v)) panels.setObject_forKey_('1',v);\n            finish(v,stats);\n            stats.panels++;\n          } else if (panels.objectForKey_(v)) {\n            releaseFinish(v);\n            panels.removeObjectForKey_(v);\n          }\n        } catch (_) { warn(); }\n      }\n    }\n    const text='стекло ' + stats.glass + ', плитки ' + stats.tiles + ', фоны ' + stats.panels + ', края ' + stats.edges;\n    const found=stats.glass+stats.tiles+stats.panels>0;\n    if (!last || (found && !reported) || (options.diagnostics && text !== last)) log(tag+text);\n    if (found) reported=true;\n    last=text;\n  }\n\n  function configure(on) {\n    if (cancel) { cancel(); cancel=null; }\n    if (running) restore();\n    running=!!on;\n    if (!running) { log(tag+'выключен'); return; }\n    const tone=pref('tone');\n    const strength=tone == null ? 20 : Math.max(0,Math.min(45,Number(tone)||0));\n    options={tiles:enabled('tiles',true),edges:enabled('edges',true),diagnostics:enabled('diagnostics',false)};\n    const thick=enabled('thick',false);\n    material=Blur.effectWithStyle_(thick ? 9 : 8);\n    tint=strength && Color ? Color.systemBackgroundColor().colorWithAlphaComponent_(strength/100) : null;\n    if (!material) { log(tag+'материал недоступен'); return; }\n    last=''; reported=false; warned=false;\n    log(tag+'активен · '+(thick?'плотный':'обычный')+' · тон '+strength+'%');\n    scan();\n    cancel=every(1.25,scan);\n  }\n  onSwitch(configure);\n  onPrefs(function () { if (running) configure(true); });\n  configure(true);\n})();\n"
+}
