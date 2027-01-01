@@ -15,3 +15,11 @@ const repo = {
 };
 fs.writeFileSync(file, body);
 fs.writeFileSync('repo.json', JSON.stringify(repo, null, 2) + '\n');
+
+// Keep a second, self-contained index for readers that cannot fetch relative files.
+const iconData = fs.readFileSync(icon).toString('base64');
+const inline = {
+  name: repo.name, description: repo.description, iconData,
+  packages: [{...JSON.parse(body), iconData}]
+};
+fs.writeFileSync('matte.json', JSON.stringify(inline, null, 2) + '\n');

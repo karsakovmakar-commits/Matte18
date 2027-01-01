@@ -60,3 +60,19 @@ for (const item of [ordinary,empty,container]) assert.equal(item.writes,0);
 vm.runInNewContext(body.script,{...api,cls:()=>null});assert.equal(timer,null);
 assert.ok(!logs.some(text=>text.includes('не удалось')));
 console.log('OK: metadata, integrity, adaptive styles, new and reused views, restore, opt-out, unsupported runtime');
+
+const standalone = require('./matte.json');
+for (const index of [require('./repo.json'), standalone]) {
+  assert.ok(Array.isArray(index.packages));
+  assert.equal(index.packages.length, 1);
+  const pkg = index.packages[0];
+  assert.match(pkg.id,/^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,99}$/);
+  assert.equal(pkg.version, body.version);
+  assert.equal(pkg.name, body.name);
+}
+const {iconData, ...inlinePackage} = standalone.packages[0];
+assert.deepEqual(inlinePackage, body);
+assert.equal(standalone.iconData, iconData);
+assert.deepEqual(Buffer.from(iconData, 'base64'), fs.readFileSync(info.icon));
+assert.ok(fs.statSync('matte.json').size < 1024*1024);
+console.log('OK: both source indexes, bundled script, settings and icons');
